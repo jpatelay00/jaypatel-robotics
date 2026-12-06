@@ -1,0 +1,502 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pawvigate | GPS Tracking</title>
+
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: #0b1120;
+            color: #e2e8f0;
+            font-family: Arial, sans-serif;
+        }
+
+        header {
+            background: #111827;
+            padding: 22px 30px;
+            border-bottom: 1px solid #334155;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        h1 {
+            margin: 0;
+            letter-spacing: 4px;
+            color: #60a5fa;
+        }
+
+        .subtitle {
+            color: #94a3b8;
+            margin-top: 6px;
+            font-size: 14px;
+        }
+
+        #status {
+            padding: 12px 18px;
+            border-radius: 8px;
+            background: #78350f;
+            color: #fcd34d;
+            font-weight: bold;
+        }
+
+        main {
+            padding: 20px;
+            max-width: 1600px;
+            margin: auto;
+        }
+
+        #map {
+            height: 55vh;
+            min-height: 300px;
+            border-radius: 12px;
+            border: 1px solid #334155;
+            background: #1e293b;
+        }
+
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 12px;
+            margin-top: 16px;
+        }
+
+        .metric {
+            padding: 18px;
+            background: #111827;
+            border: 1px solid #334155;
+            border-radius: 10px;
+        }
+
+        .label {
+            color: #94a3b8;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .value {
+            margin-top: 10px;
+            font-size: 23px;
+            font-weight: bold;
+            color: #f8fafc;
+        }
+
+        .footer {
+            color: #94a3b8;
+            font-size: 12px;
+            margin-top: 18px;
+            line-height: 1.8;
+        }
+
+        button {
+            background: #2563eb;
+            border: none;
+            color: white;
+            padding: 10px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .toolbar {
+            margin-bottom: 12px;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        #mode {
+            font-weight: bold;
+            color: #60a5fa;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <div>
+        <h1>PAWVIGATE</h1>
+        <div class="subtitle">
+            Autonomous Campus Guide Robot | Team 8
+        </div>
+    </div>
+
+    <div id="status">CONNECTING</div>
+</header>
+
+<main>
+    <div class="toolbar">
+        <button onclick="recenter()">Center on Robot</button>
+        <button onclick="resetDistance()" id="reset_distance" disabled>
+            Reset Distance
+        </button>
+
+        <label>
+            <input type="checkbox" id="follow" checked>
+            Follow robot
+        </label>
+
+        <span id="mode">INITIALIZING</span>
+    </div>
+
+    <div id="map"></div>
+
+    <div class="metrics">
+
+        <div class="metric" style="border-color:#22c55e">
+            <div class="label">GPS Displacement</div>
+            <div class="value" id="displacement"
+                 style="color:#4ade80;font-size:32px">--</div>
+        </div>
+
+        <div class="metric" style="border-color:#60a5fa">
+            <div class="label">Maximum Displacement</div>
+            <div class="value" id="max_displacement"
+                 style="color:#60a5fa;font-size:32px">--</div>
+        </div>
+
+        <div class="metric">
+            <div class="label">Latitude</div>
+            <div class="value" id="latitude">--</div>
+        </div>
+
+        <div class="metric">
+            <div class="label">Longitude</div>
+            <div class="value" id="longitude">--</div>
+        </div>
+
+        <div class="metric">
+            <div class="label">Satellites in View</div>
+            <div class="value" id="satellites_view">--</div>
+        </div>
+
+        <div class="metric">
+            <div class="label">Satellites Used</div>
+            <div class="value" id="satellites_used">--</div>
+        </div>
+
+        <div class="metric">
+            <div class="label">HDOP</div>
+            <div class="value" id="hdop">--</div>
+        </div>
+
+        <div class="metric">
+            <div class="label">Fix Quality</div>
+            <div class="value" id="fix_quality">--</div>
+        </div>
+
+        <div class="metric">
+            <div class="label">Altitude</div>
+            <div class="value" id="altitude">--</div>
+        </div>
+
+        <div class="metric">
+            <div class="label">Last Valid Fix</div>
+            <div class="value" id="fix_age">--</div>
+        </div>
+
+        <div class="metric">
+            <div class="label">GPS Messages</div>
+            <div class="value" id="messages">0</div>
+        </div>
+
+        <div class="metric">
+            <div class="label">Valid Position Samples</div>
+            <div class="value" id="valid_fixes">0</div>
+        </div>
+
+    </div>
+
+    <div class="footer">
+        <div>Receiver: u-blox 7 GNSS</div>
+        <div>Platform: Raspberry Pi 3 | GoPiGo3</div>
+        <div id="log_file">Experiment log: --</div>
+        <div id="error"></div>
+        <div>
+            GPS positions are estimates and may drift.
+            Displacement measures straight-line distance from
+            the measurement origin, not total distance traveled.
+            This dashboard does not control the robot.
+        </div>
+    </div>
+
+</main>
+
+<script>
+    let map = null;
+    let robotMarker = null;
+    let path = null;
+    let startMarker = null;
+    let lastPosition = null;
+    let firstFix = true;
+    let distanceOrigin = null;
+    let maximumDistance = 0;
+    let freshPosition = null;
+    let freshPositionTime = 0;
+
+    function distanceMeters(a, b) {
+        const rad = Math.PI / 180;
+        const R = 6371000;
+        const dLat = (b[0] - a[0]) * rad;
+        const dLon = (b[1] - a[1]) * rad;
+
+        const h =
+            Math.sin(dLat / 2) ** 2 +
+            Math.cos(a[0] * rad) *
+            Math.cos(b[0] * rad) *
+            Math.sin(dLon / 2) ** 2;
+
+        return 2 * R * Math.asin(
+            Math.sqrt(Math.min(1, Math.max(0, h)))
+        );
+    }
+
+    function resetDistance() {
+        if (!freshPosition ||
+            Date.now() - freshPositionTime > 5000) return;
+
+        distanceOrigin = [...freshPosition];
+        maximumDistance = 0;
+
+        display("displacement", "0.00 m");
+        display("max_displacement", "0.00 m");
+
+        if (map && startMarker) {
+            startMarker.setLatLng(distanceOrigin);
+            startMarker.setTooltipContent("Measurement origin");
+        }
+    }
+
+    function updateDistance(data) {
+        const valid =
+            data.connected &&
+            data.valid &&
+            !data.stale &&
+            data.message_age !== null &&
+            data.message_age <= 5 &&
+            Number.isFinite(data.latitude) &&
+            Number.isFinite(data.longitude);
+
+        document.getElementById("reset_distance").disabled = !valid;
+
+        if (!valid) {
+            freshPosition = null;
+            display("displacement", "GPS waiting");
+            return;
+        }
+
+        freshPosition = [data.latitude, data.longitude];
+        freshPositionTime = Date.now();
+
+        if (!distanceOrigin) resetDistance();
+
+        const distance = distanceMeters(
+            distanceOrigin, freshPosition
+        );
+
+        maximumDistance = Math.max(maximumDistance, distance);
+
+        display("displacement", distance.toFixed(2) + " m");
+        display("max_displacement",
+                maximumDistance.toFixed(2) + " m");
+    }
+
+    if (typeof L !== "undefined") {
+        // Default map view: downtown Atlanta, not a GPS fix.
+        map = L.map("map").setView([33.7530, -84.3860], 17);
+
+        L.tileLayer(
+            "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+            {
+                maxZoom: 19,
+                attribution: "&copy; OpenStreetMap contributors"
+            }
+        ).addTo(map);
+
+        path = L.polyline([], {
+            color: "#2563eb",
+            weight: 4,
+            opacity: 0.85
+        }).addTo(map);
+    } else {
+        document.getElementById("map").textContent =
+            "Map library unavailable. GPS telemetry remains active.";
+    }
+
+    function recenter() {
+        if (map && lastPosition) {
+            map.setView(lastPosition, 19);
+        }
+    }
+
+    function display(id, value) {
+        document.getElementById(id).textContent =
+            value === null || value === undefined ? "--" : value;
+    }
+
+    function setStatus(text, background, color) {
+        const status = document.getElementById("status");
+        status.textContent = text;
+        status.style.background = background;
+        status.style.color = color;
+    }
+
+    async function updateGPS() {
+        try {
+            const response = await fetch("/api/gps", {
+                cache: "no-store",
+                signal: AbortSignal.timeout(4000)
+            });
+
+            if (!response.ok) {
+                throw new Error("GPS server unavailable");
+            }
+
+            const data = await response.json();
+
+            display("mode", data.mode === "SIMULATION"
+                ? "SIMULATION — NOT REAL GPS"
+                : "LIVE GPS MODE");
+
+            document.getElementById("mode").style.color =
+                data.mode === "SIMULATION" ? "#fbbf24" : "#60a5fa";
+
+            display("latitude",
+                data.latitude !== null
+                ? data.latitude.toFixed(7) : null);
+
+            display("longitude",
+                data.longitude !== null
+                ? data.longitude.toFixed(7) : null);
+
+            display("satellites_view", data.satellites_in_view);
+            display("satellites_used", data.satellites_used);
+            display("hdop", data.hdop);
+            display("fix_quality", data.fix_quality);
+
+            display("altitude",
+                data.valid && data.altitude !== null
+                ? data.altitude.toFixed(1) + " m" : null);
+
+            display("fix_age",
+                data.fix_age !== null
+                ? data.fix_age + " s" : null);
+
+            display("messages", data.messages);
+            display("valid_fixes", data.valid_fixes);
+            display("log_file", "Experiment log: " + data.log_file);
+            display("error", data.error || "");
+
+            if (!data.connected || data.message_age === null
+                || data.message_age > 5) {
+                setStatus("GPS DISCONNECTED", "#7f1d1d", "#fca5a5");
+            } else if (data.valid && !data.stale) {
+                setStatus(
+                    data.mode === "SIMULATION" ? "SIMULATED FIX" : "GPS FIX ACTIVE",
+                    "#14532d",
+                    "#86efac"
+                );
+            } else {
+                setStatus("WAITING FOR GPS FIX", "#78350f", "#fcd34d");
+            }
+
+            if (map && data.trajectory.length > 0) {
+                path.setLatLngs(data.trajectory);
+
+                if (!startMarker) {
+                    startMarker = L.circleMarker(
+                        data.trajectory[0],
+                        {
+                            radius: 5,
+                            color: "#ffffff",
+                            fillColor: "#16a34a",
+                            fillOpacity: 1
+                        }
+                    ).addTo(map).bindTooltip("Starting position");
+                }
+            }
+
+            updateDistance(data);
+
+            if (data.valid && !data.stale) {
+                lastPosition = [data.latitude, data.longitude];
+
+                if (map) {
+                    if (!robotMarker) {
+                        robotMarker = L.circleMarker(lastPosition, {
+                            radius: 9,
+                            color: "#ffffff",
+                            weight: 3,
+                            fillColor: "#2563eb",
+                            fillOpacity: 1
+                        }).addTo(map);
+
+                        robotMarker.bindTooltip("PAWVIGATE");
+                    }
+
+                    robotMarker.setLatLng(lastPosition);
+                    robotMarker.setStyle({
+                        fillColor: "#2563eb",
+                        fillOpacity: 1
+                    });
+
+                    if (firstFix) {
+                        map.setView(lastPosition, 19);
+                        firstFix = false;
+                    } else if (document.getElementById("follow").checked) {
+                        map.panTo(lastPosition);
+                    }
+                }
+
+            } else if (robotMarker) {
+                robotMarker.setStyle({
+                    fillColor: "#64748b",
+                    fillOpacity: 0.5
+                });
+
+                robotMarker.setTooltipContent("Last known position");
+            }
+
+            if (robotMarker && data.valid && !data.stale) {
+                robotMarker.setTooltipContent("PAWVIGATE");
+            }
+
+        } catch (error) {
+            freshPosition = null;
+            document.getElementById("reset_distance").disabled = true;
+            display("displacement", "GPS waiting");
+            setStatus("CONNECTION LOST", "#7f1d1d", "#fca5a5");
+            display("latitude", null);
+            display("longitude", null);
+            display("fix_age", null);
+
+            if (robotMarker) {
+                robotMarker.setStyle({
+                    fillColor: "#64748b",
+                    fillOpacity: 0.5
+                });
+                robotMarker.setTooltipContent("Last known position");
+            }
+        } finally {
+            setTimeout(updateGPS, 1000);
+        }
+    }
+
+    updateGPS();
+</script>
+
+</body>
+</html>
